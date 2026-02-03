@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AI LLM .CMD IDE</title>
+<style>
+  * { box-sizing: border-box; font-family: Consolas, monospace; }
+  body { margin: 0; background: #111; color: #eee; }
+  header { padding: 8px 12px; background: #222; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 16px; }
+  header .right span { font-size: 11px; color: #aaa; }
+  main { display: flex; height: calc(100vh - 40px); }
+  .pane { padding: 8px; }
+  #leftPane { width: 55%; border-right: 1px solid #333; display: flex; flex-direction: column; }
+  #rightPane { width: 45%; display: flex; flex-direction: column; }
+  .section-title { font-size: 11px; text-transform: uppercase; color: #aaa; margin-bottom: 4px; }
+  textarea, pre { width: 100%; background: #111; color: #eee; border: 1px solid #333; border-radius: 3px; padding: 6px; font-size: 13px; resize: none; }
+  #cmdEditor { flex: 1; min-height: 0; }
+  #output { flex: 0.7; min-height: 80px; margin-top: 6px; overflow: auto; }
+  #aiPrompt { height: 80px; }
+  #aiResponse { flex: 1; min-height: 0; margin-top: 6px; overflow: auto; white-space: pre-wrap; }
+  .toolbar { margin: 4px 0 6px; display: flex; gap: 6px; }
+  button { background: #333; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  button:hover { background: #444; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .status { font-size: 11px; color: #888; margin-left: auto; align-self: center; }
+  .row { display: flex; gap: 6px; }
+  .row > * { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI LLM .CMD IDE</h1>
+  <div class="right">
+    <span>Single-file · Backend-agnostic · Admin-safe</span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: .CMD editor + “console” output (simulated) -->
+  <section id="leftPane" class="pane">
+    <div class="section-title">.cmd script</div>
+    <textarea id="cmdEditor" spellcheck="false">@echo off
+rem Example .CMD script
+echo Hello, %USERNAME%
+pause
+</textarea>
+
+    <div class="toolbar">
+      <button id="btnNew">New</button>
+      <button id="btnLoadSample">Sample</button>
+      <button id="btnDownload">Download .cmd</button>
+      <span class="status" id="statusCmd"></span>
+    </div>
+
+    <div class="section-title">local console (simulated)</div>
+    <pre id="output">No execution here. Wire this to a backend runner if desired.</pre>
+  </section>
+
+  <!-- RIGHT: AI prompt + response -->
+  <section id="rightPane" class="pane">
+    <div class="section-title">ai prompt (about this .cmd)</div>
+    <div class="row">
+      <textarea id="aiPrompt" placeholder="Ask the LLM to explain, refactor, or extend your .CMD script..."></textarea>
+    </div>
+
+    <div class="toolbar">
+      <button id="btnAsk">Ask LLM</button>
+      <button id="btnExplain">Explain script</button>
+      <button id="btnFix">Find bugs</button>
+      <span class="status" id="statusAI"></span>
+    </div>
+
+    <div class="section-title">ai response</div>
+    <pre id="aiResponse">No response yet.</pre>
+  </section>
+</main>
+
+<script>
+  // --- DOM helpers ---
+  const $ = id => document.getElementById(id);
+
+  const cmdEditor  = $("cmdEditor");
+  const output     = $("output");
+  const statusCmd  = $("statusCmd");
+  const aiPrompt   = $("aiPrompt");
+  const aiResponse = $("aiResponse");
+  const statusAI   = $("statusAI");
+
+  $("btnNew").onclick = () => {
+    cmdEditor.value = "@echo off\nrem New .CMD script\n";
+    statusCmd.textContent = "New script created.";
+    setTimeout(() => statusCmd.textContent = "", 1500);
+  };
+
+  $("btnLoadSample").onclick = () => {
+    cmdEditor.value =
+`@echo off
+setlocal enabledelayedexpansion
+
+rem Simple menu example
+:menu
+cls
+echo ==========================
+echo   Demo .CMD Menu
+echo ==========================
+echo 1. Show date/time
+echo 2. List files
+echo 3. Exit
+set /p choice=Choose 1-3: 
+
+if "!choice!"=="1" goto showdt
+if "!choice!"=="2" goto list
+if "!choice!"=="3" goto end
+goto menu
+
+:showdt
+echo Current date: %DATE%
+echo Current time: %TIME%
+pause
+goto menu
+
+:list
+dir /b
+pause
+goto menu
+
+:end
+endlocal
+`;
+    statusCmd.textContent = "Sample script loaded.";
+    setTimeout(() => statusCmd.textContent = "", 1500);
+  };
+
+  $("btnDownload").onclick = () => {
+    const blob = new Blob([cmdEditor.value], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "script.cmd";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    statusCmd.textContent = "Downloaded script.cmd";
+    setTimeout(() => statusCmd.textContent = "", 1500);
+  };
+
+  // --- AI wiring contract ---
+  // Replace callLLM() with your actual backend call.
+  // Expected backend contract:
+  //   POST /api/llm
+  //   body: { prompt: string, code: string, language: "cmd" }
+  //   response: { text: string }
+  async function callLLM(payload) {
+    // Placeholder: simulate a response locally.
+    // Wire this to fetch("/api/llm", { method: "POST", body: JSON.stringify(payload), ... })
+    // in your environment.
+    await new Promise(r => setTimeout(r, 600));
+    return {
+      text:
+        "Simulated LLM response.\n\n" +
+        "Prompt:\n" + payload.prompt + "\n\n" +
+        "Code snippet (first 200 chars):\n" +
+        payload.code.slice(0, 200)
+    };
+  }
+
+  async function askLLM(promptText) {
+    const code = cmdEditor.value || "";
+    if (!promptText.trim()) {
+      statusAI.textContent = "Prompt is empty.";
+      setTimeout(() => statusAI.textContent = "", 1500);
+      return;
+    }
+
+    $("btnAsk").disabled = true;
+    $("btnExplain").disabled = true;
+    $("btnFix").disabled = true;
+    statusAI.textContent = "Querying LLM...";
+    aiResponse.textContent = "";
+
+    try {
+      const res = await callLLM({
+        prompt: promptText,
+        code,
+        language: "cmd"
+      });
+      aiResponse.textContent = res.text || "[Empty response]";
+      statusAI.textContent = "Done.";
+    } catch (e) {
+      aiResponse.textContent = "Error calling LLM: " + (e && e.message ? e.message : e);
+      statusAI.textContent = "Error.";
+    } finally {
+      $("btnAsk").disabled = false;
+      $("btnExplain").disabled = false;
+      $("btnFix").disabled = false;
+      setTimeout(() => statusAI.textContent = "", 1500);
+    }
+  }
+
+  $("btnAsk").onclick = () => {
+    askLLM(aiPrompt.value);
+  };
+
+  $("btnExplain").onclick = () => {
+    const base =
+      "Explain what this Windows .CMD script does, step by step. " +
+      "Highlight any risky commands or admin-sensitive operations.";
+    askLLM(base + "\n\n" + (aiPrompt.value || ""));
+  };
+
+  $("btnFix").onclick = () => {
+    const base =
+      "Review this Windows .CMD script for bugs, edge cases, and portability issues. " +
+      "Suggest concrete fixes and improved patterns.";
+    askLLM(base + "\n\n" + (aiPrompt.value || ""));
+  };
+</script>
+</body>
+</html>
